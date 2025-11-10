@@ -1,0 +1,133 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String   @id @default(cuid())
+  name          String
+  email         String   @unique
+  image         String?  
+  role          Role     @default(USER)
+  description   String?  
+  skills        Json?
+  password      String?
+  emailVerified DateTime?
+  rating        Float    @default(0)
+  reviewsCount  Int      @default(0)
+  gigs          Gig[]
+  orders        Order[]  @relation("BuyerOrders")
+  sales         Order[]  @relation("SellerSales")
+  reviews       Review[]
+  messagesSent      Message[] @relation("MessagesSent")
+  messagesReceived  Message[] @relation("MessagesReceived")
+  accounts      Account[]
+  sessions      Session[]
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model Account {
+  id                 String  @id @default(cuid())
+  userId             String
+  type               String
+  provider           String
+  providerAccountId  String
+  refresh_token      String? @map("refresh_token")
+  access_token       String? @map("access_token")
+  expires_at         Int?    @map("expires_at")
+  token_type         String? @map("token_type")
+  scope              String?
+  id_token           String? @map("id_token")
+  session_state      String? @map("session_state")
+  user               User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id            String   @id @default(cuid())
+  sessionToken  String   @unique
+  userId        String
+  expires       DateTime
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model Gig {
+  id           String   @id @default(cuid())
+  title        String
+  slug         String   @unique
+  description  String
+  price        Int
+  deliveryDays Int
+  tags         Json?
+  images       Json?
+  seller       User     @relation(fields: [sellerId], references: [id])
+  sellerId     String
+  orders       Order[]
+  reviews      Review[]
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Order {
+  id         String   @id @default(cuid())
+  gig        Gig      @relation(fields: [gigId], references: [id])
+  gigId      String
+  buyer      User     @relation("BuyerOrders", fields: [buyerId], references: [id])
+  buyerId    String
+  seller     User     @relation("SellerSales", fields: [sellerId], references: [id])
+  sellerId   String
+  amount     Int
+  status     OrderStatus @default(PENDING)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  rating    Int
+  comment   String
+  gig       Gig      @relation(fields: [gigId], references: [id])
+  gigId     String
+  author    User     @relation(fields: [authorId], references: [id])
+  authorId  String
+  createdAt DateTime @default(now())
+}
+
+model Message {
+  id        String   @id @default(cuid())
+  content   String
+  sender    User     @relation("MessagesSent", fields: [senderId], references: [id])
+  senderId  String
+  receiver  User     @relation("MessagesReceived", fields: [receiverId], references: [id])
+  receiverId String
+  createdAt DateTime @default(now())
+}
+
+enum Role {
+  USER
+  SELLER
+  ADMIN
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  DELIVERED
+  CANCELLED
+}
+
+
